@@ -1,0 +1,29 @@
+name: Artefact allowlist
+
+# Builds two.ocmod.zip with dev/package.sh, the script release.yml uses, and
+# fails when the zip holds a top-level entry that .release-allowlist does not
+# name (TWO-27519).
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  artefact-allowlist:
+    name: artefact-allowlist
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build the package
+        run: dev/package.sh
+
+      - uses: two-inc/actions-public/artefact-allowlist@main
+        with:
+          artefact: dist/two.ocmod.zip
