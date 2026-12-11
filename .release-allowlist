@@ -1,0 +1,7 @@
+# Top-level entries of the release package (two.ocmod.zip), built by
+# dev/package.sh from the paths it names. Checked on every PR by
+# .github/workflows/artefact-allowlist.yml.
+admin/
+catalog/
+install.json
+system/
