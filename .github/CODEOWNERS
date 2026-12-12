@@ -1,3 +1,6 @@
+# Review requests: post the PR link in #tech-team-knandos (C03DY6NBAA0), no @-mention.
+# Slack group: @knandos-team (S04M1BDC2AD)
+
 # The shared company search modules are vendored byte for byte from the
 # Magento plugin (TWO-26721). Changes land there and are re-vendored here with
 # dev/ci/vendored-company-search.sh --write, so a PR touching these files, the
