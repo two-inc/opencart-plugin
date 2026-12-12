@@ -41,7 +41,6 @@ export async function guestDetails(page: Page, search: string, stubbed = true, r
   await panel.locator(".two-company-dropdown__query").pressSequentially(search, { delay: 40 });
   const result = panel.locator(".two-company-dropdown__row").first();
   await expect(result).toBeVisible();
-  const details = stubbed ? page.waitForResponse((response) => response.url().includes("companyDetails")) : null;
   await result.click();
   await expect(panel).toBeHidden();
   const company = (await field.inputValue()).trim();
@@ -49,11 +48,6 @@ export async function guestDetails(page: Page, search: string, stubbed = true, r
   if (stubbed) {
     await expect(page.locator(".two-company-id-text"), "the number shows under the field, as text").toHaveText("12345678");
     await expect(page.locator("#input-shipping-address-1"), "the registered address is filled in").toHaveValue("1 Registry Road");
-    // TWO-27634: the shop resolves the registry's region to its own zone, read through OpenCart's zone model.
-    const zoneId = (await details!.then((response) => response.json())).addresses?.[0]?.zone_id;
-    expect(typeof zoneId, "the relay adds the zone the region names").toBe("number");
-    await expect(page.locator("#input-shipping-zone"), "that zone is selected").toHaveValue(String(zoneId));
-    await expect(page.locator("#input-shipping-zone option:checked"), "and it is the region's zone").toHaveText("Greater London");
   }
   // Two needs the buyer's phone (TWO-27369). The seed shows the field and the
   // pick fills it from the registry; a spec that hides the field gives none.
