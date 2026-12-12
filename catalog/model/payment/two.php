@@ -691,9 +691,10 @@ class Two extends \Opencart\System\Engine\Model
     {
         $this->load->model('localisation/country');
         $this->load->model('localisation/zone');
-        // One row, despite the model's docblock typing a list of them.
-        /** @var array<string, mixed> $country */
-        $country = $this->model_localisation_country->getCountryByIsoCode2(strtoupper($iso));
+        // 4.1.0.0 answers a list of rows, 4.1.0.4 the one row.
+        /** @var array<int|string, mixed> $found */
+        $found = $this->model_localisation_country->getCountryByIsoCode2(strtoupper($iso));
+        $country = isset($found[0]) && is_array($found[0]) ? $found[0] : $found;
         if (!isset($country['country_id'])) {
             return [];
         }
