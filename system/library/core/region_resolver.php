@@ -15,7 +15,8 @@ namespace Opencart\System\Library\Extension\Two\Core;
  *
  *  1. for a "<country>-<code>" value, the zone whose code is the whole value;
  *  2. the zone whose code, with any "<country>-" prefix dropped, is the part
- *     after the prefix, numeric parts compared as numbers ("FR-01" meets "1");
+ *     after the prefix, numeric parts compared as numbers ("FR-01" meets "1"),
+ *     or the stock OpenCart code LEGACY_CODES gives for it ("ES-PM" meets "IB");
  *  3. the one zone whose code, with or without its prefix, is the value;
  *  4. the one zone whose name is the value, ignoring case, accents, hyphens
  *     and repeated spaces ("ILE DE FRANCE" meets "Île-de-France").
@@ -28,6 +29,20 @@ final class RegionResolver
 {
     /** An ISO 3166-2 subdivision code. */
     private const ISO_CODE = '/^([A-Z]{2})-([A-Z0-9]{1,3})$/';
+
+    /**
+     * ISO suffix => the stock OpenCart zone code for it, wherever the two
+     * differ, from OpenCart 4.1's own zone data. A code listed here is reached
+     * only through the suffixes that name it, so "ES-CL" (Castilla y León, a
+     * community) never selects the León province OpenCart codes "CL". "IB"
+     * is listed for itself because the Balearic community and province are
+     * one area.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const LEGACY_CODES = [
+        'ES' => ['PM' => 'IB', 'IB' => 'IB', 'LE' => 'CL'],
+    ];
 
     /**
      * @param string $country the address's ISO 3166-1 alpha-2 country
@@ -51,11 +66,17 @@ final class RegionResolver
             $codes[$zone['zone_id']] = mb_strtoupper(trim($zone['code']));
         }
         if ($iso) {
-            foreach ([$value, $parts[2]] as $step => $wanted) {
-                foreach ($codes as $zoneId => $code) {
-                    if ($code !== '' && ($step === 0 ? $code === $wanted : self::sameCode(self::unprefixed($code), $wanted))) {
-                        return $zoneId;
-                    }
+            foreach ($codes as $zoneId => $code) {
+                if ($code === $value) {
+                    return $zoneId;
+                }
+            }
+            $legacy = self::LEGACY_CODES[$country] ?? [];
+            $wanted = $legacy[$parts[2]] ?? $parts[2];
+            $reserved = !isset($legacy[$parts[2]]) && in_array($wanted, $legacy, true);
+            foreach ($reserved ? [] : $codes as $zoneId => $code) {
+                if ($code !== '' && self::sameCode(self::unprefixed($code), $wanted)) {
+                    return $zoneId;
                 }
             }
         }

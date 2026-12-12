@@ -105,6 +105,7 @@ final class CompanyLookup
             return null;
         }
         $addresses = [];
+        $zones = [];
         $country = is_string($body['country'] ?? null) ? $body['country'] : '';
         foreach (is_array($body['addresses'] ?? null) ? $body['addresses'] : [] as $address) {
             if (is_array($address)) {
@@ -115,7 +116,7 @@ final class CompanyLookup
                     $address['postal_code'] = PostcodeFormat::fit($address['postal_code'], $own);
                 }
                 $zoneId = $zonesFor !== null && ($address['region'] ?? '') !== '' && $own !== ''
-                    ? RegionResolver::resolve($own, $address['region'], $zonesFor(strtoupper($own)))
+                    ? RegionResolver::resolve($own, $address['region'], $zones[strtoupper($own)] ??= self::zonesOrNone($zonesFor, strtoupper($own)))
                     : null;
                 if ($zoneId !== null) {
                     $address['zone_id'] = $zoneId;
@@ -125,6 +126,22 @@ final class CompanyLookup
         }
 
         return ['organization_number' => self::organizationNumber($body), 'addresses' => $addresses];
+    }
+
+    /**
+     * A country's zones, or none when the shop could not give them: a failed
+     * zone lookup costs the zone only, never the company's details.
+     *
+     * @param callable(string): list<array{zone_id: int, code: string, name: string}> $zonesFor
+     * @return list<array{zone_id: int, code: string, name: string}>
+     */
+    private static function zonesOrNone(callable $zonesFor, string $country): array
+    {
+        try {
+            return $zonesFor($country);
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**

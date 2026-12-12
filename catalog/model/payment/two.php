@@ -36,6 +36,8 @@ use Opencart\System\Library\Extension\Two\Opencart\Services;
  * @property-read \Opencart\System\Library\Cart\Currency $currency
  * @property-read \Opencart\System\Library\Cart\Tax $tax
  * @property-read \Opencart\Catalog\Model\Checkout\Order $model_checkout_order
+ * @property-read \Opencart\Catalog\Model\Localisation\Country $model_localisation_country
+ * @property-read \Opencart\Catalog\Model\Localisation\Zone $model_localisation_zone
  * @property-read object{getTotals: \Closure} $model_checkout_cart the loader's proxy: getTotals is a closure, so its arguments pass by reference
  */
 class Two extends \Opencart\System\Engine\Model
@@ -679,16 +681,28 @@ class Two extends \Opencart\System\Engine\Model
 
     /**
      * A country's active zones, for matching a registry region (TWO-27634).
+     * Read through OpenCart's own models, which give each zone's name in the
+     * store language whichever release keeps it where (4.1.0.4 moved names to
+     * `zone_description`), and cache the zone list.
      *
      * @return list<array{zone_id: int, code: string, name: string}>
      */
     public function zonesForCountry(string $iso): array
     {
-        $rows = $this->db->query('SELECT z.`zone_id`, z.`code`, z.`name` FROM `' . DB_PREFIX . 'zone` z JOIN `' . DB_PREFIX
-            . "country` c ON c.`country_id` = z.`country_id` WHERE c.`iso_code_2` = '" . $this->db->escape(strtoupper($iso))
-            . "' AND z.`status` = '1'")->rows;
+        $this->load->model('localisation/country');
+        $this->load->model('localisation/zone');
+        $country = $this->model_localisation_country->getCountryByIsoCode2(strtoupper($iso));
+        if (!isset($country['country_id'])) {
+            return [];
+        }
+        $zones = [];
+        foreach ($this->model_localisation_zone->getZonesByCountryId((int) $country['country_id']) as $zone) {
+            if ((string) ($zone['status'] ?? '1') === '1') {
+                $zones[] = ['zone_id' => (int) $zone['zone_id'], 'code' => (string) $zone['code'], 'name' => (string) $zone['name']];
+            }
+        }
 
-        return array_values(array_map(static fn (array $row): array => ['zone_id' => (int) $row['zone_id'], 'code' => (string) $row['code'], 'name' => (string) $row['name']], $rows));
+        return $zones;
     }
 
     /**
