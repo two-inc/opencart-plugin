@@ -344,7 +344,10 @@ class Two extends \Opencart\System\Engine\Controller
         if (!$this->guarded(false, 'companyDetails')) {
             return;
         }
-        $details = CompanyCapture::relay(fn (): ?array => $this->services()->companies->details((string) ($this->request->get['lookup_id'] ?? '')), $this->reloadSession(...));
+        $this->load->model(self::ROUTE);
+        // TWO-27634: each address carries the zone its region names, so the form selects it by id.
+        $zones = fn (string $iso) => $this->model_extension_two_payment_two->zonesForCountry($iso);
+        $details = CompanyCapture::relay(fn (): ?array => $this->services()->companies->details((string) ($this->request->get['lookup_id'] ?? ''), $zones), $this->reloadSession(...));
         $this->json($details ?? ['error' => 'unavailable']);
     }
 

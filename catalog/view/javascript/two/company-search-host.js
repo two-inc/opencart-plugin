@@ -253,13 +253,20 @@
         return input.hasAttribute(AUTOFILLED) && input.getAttribute(AUTOFILLED) === input.value;
     }
 
-    RoleHost.prototype.writeField = function (suffix, value, written) {
+    /**
+     * A select takes the option whose value is `optionValue` (the zone the shop
+     * resolved from the registry's region, TWO-27634), else the option whose
+     * text is the value.
+     */
+    RoleHost.prototype.writeField = function (suffix, value, written, optionValue) {
         const input = this.field(suffix);
         if (!input || value === undefined || value === null) return;
         const text = String(value);
         if (input.tagName === 'SELECT') {
             const wanted = text.trim().toLowerCase();
-            const option = Array.prototype.find.call(input.options, (each) => each.text.trim().toLowerCase() === wanted);
+            const byValue = optionValue === undefined || optionValue === null ? undefined
+                : Array.prototype.find.call(input.options, (each) => each.value === String(optionValue));
+            const option = byValue || Array.prototype.find.call(input.options, (each) => each.text.trim().toLowerCase() === wanted);
             if (!option) return;
             input.value = option.value;
         } else {
@@ -303,7 +310,7 @@
         const written = [];
         ADDRESS_FIELDS.forEach((suffix) => {
             if (suffix in values) {
-                this.writeField(suffix, values[suffix], written);
+                this.writeField(suffix, values[suffix], written, suffix === 'zone' ? address.zone_id : undefined);
                 return;
             }
             if (!buyerRules) return;

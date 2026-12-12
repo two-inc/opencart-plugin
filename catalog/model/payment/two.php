@@ -678,6 +678,20 @@ class Two extends \Opencart\System\Engine\Model
     }
 
     /**
+     * A country's active zones, for matching a registry region (TWO-27634).
+     *
+     * @return list<array{zone_id: int, code: string, name: string}>
+     */
+    public function zonesForCountry(string $iso): array
+    {
+        $rows = $this->db->query('SELECT z.`zone_id`, z.`code`, z.`name` FROM `' . DB_PREFIX . 'zone` z JOIN `' . DB_PREFIX
+            . "country` c ON c.`country_id` = z.`country_id` WHERE c.`iso_code_2` = '" . $this->db->escape(strtoupper($iso))
+            . "' AND z.`status` = '1'")->rows;
+
+        return array_values(array_map(static fn (array $row): array => ['zone_id' => (int) $row['zone_id'], 'code' => (string) $row['code'], 'name' => (string) $row['name']], $rows));
+    }
+
+    /**
      * @param array<string, mixed> $order
      * @return array<string, string>
      */
