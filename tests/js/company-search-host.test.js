@@ -358,6 +358,21 @@ describe('address autofill', () => {
         expect(fields('shipping')).toEqual(['', '', '', '1']);
     });
 
+    // TWO-27634: the shop resolves the registry's region to a zone id; the city never takes the region.
+    test.each([
+        ['ES-B', 2, ['London', '2'], 'the zone the shop resolved is selected by id, whatever its text'],
+        ['ES-B', undefined, ['London', '1'], 'a code the shop could not resolve selects nothing'],
+        ['greater london', 99, ['London', '2'], 'an id with no option falls back to the name'],
+    ])('a picked company\'s zone, case %#', async (region, zoneId, expected, description) => {
+        document.body.innerHTML = ADDRESS('payment');
+        const address = Object.assign({}, DETAILS.addresses[1], { region: region }, zoneId === undefined ? {} : { zone_id: zoneId });
+        const { hosts } = start(config({ in_address: true, address_lookup: true }), { d: { organization_number: '0123', addresses: [address] } });
+        await flush();
+        await hosts.payment.component.selectCompany({ text: 'Acme Ltd', companyId: '0123', lookupId: 'L1' });
+        await flush();
+        expect([[1, 3].map((index) => fields('payment')[index]), description]).toEqual([expected, description]);
+    });
+
     // PrestaShop's rules for a sole trader's record (TWO-26775). Each row starts from a field holding `before`, written by the plugin or not.
     test.each([
         ['city', 'Old Town', true, { city: 'Bergen' }, 'Bergen', 'a value overwrites the plugin\'s'],

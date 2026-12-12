@@ -87,9 +87,14 @@ final class CompanyLookup
      * register has one and its postcode fitted to its country's format
      * (PostcodeFormat). Null when the lookup failed.
      *
-     * @return array{organization_number: string, addresses: list<array<string, string>>}|null
+     * Given the shop's zones per country, an address whose region names one
+     * zone also carries that zone's id as `zone_id` (RegionResolver,
+     * TWO-27634), so the form selects the zone rather than matching its text.
+     *
+     * @param (callable(string): list<array{zone_id: int, code: string, name: string}>)|null $zonesFor a country's zones, by alpha-2 code
+     * @return array{organization_number: string, addresses: list<array<string, string|int>>}|null
      */
-    public function details(string $lookupId): ?array
+    public function details(string $lookupId, ?callable $zonesFor = null): ?array
     {
         if (preg_match(self::LOOKUP_ID, $lookupId) !== 1) {
             return null;
@@ -100,19 +105,43 @@ final class CompanyLookup
             return null;
         }
         $addresses = [];
+        $zones = [];
         $country = is_string($body['country'] ?? null) ? $body['country'] : '';
         foreach (is_array($body['addresses'] ?? null) ? $body['addresses'] : [] as $address) {
             if (is_array($address)) {
                 $address = array_map('strval', array_filter(array_intersect_key($address, array_flip(['type', 'street_address', 'street', 'building', 'apartment', 'postal_code', 'city', 'region', 'country', 'phone_number'])), 'is_scalar'));
                 // TWO-27110: the postcode as its country writes it (the address's own country, else the company's).
+                $own = ($address['country'] ?? '') !== '' ? $address['country'] : $country;
                 if (isset($address['postal_code'])) {
-                    $address['postal_code'] = PostcodeFormat::fit($address['postal_code'], ($address['country'] ?? '') !== '' ? $address['country'] : $country);
+                    $address['postal_code'] = PostcodeFormat::fit($address['postal_code'], $own);
+                }
+                $zoneId = $zonesFor !== null && ($address['region'] ?? '') !== '' && $own !== ''
+                    ? RegionResolver::resolve($own, $address['region'], $zones[strtoupper($own)] ??= self::zonesOrNone($zonesFor, strtoupper($own)))
+                    : null;
+                if ($zoneId !== null) {
+                    $address['zone_id'] = $zoneId;
                 }
                 $addresses[] = $address;
             }
         }
 
         return ['organization_number' => self::organizationNumber($body), 'addresses' => $addresses];
+    }
+
+    /**
+     * A country's zones, or none when the shop could not give them: a failed
+     * zone lookup costs the zone only, never the company's details.
+     *
+     * @param callable(string): list<array{zone_id: int, code: string, name: string}> $zonesFor
+     * @return list<array{zone_id: int, code: string, name: string}>
+     */
+    private static function zonesOrNone(callable $zonesFor, string $country): array
+    {
+        try {
+            return $zonesFor($country);
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**
